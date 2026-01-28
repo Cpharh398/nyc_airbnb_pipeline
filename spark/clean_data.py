@@ -19,18 +19,18 @@ spark = (
     .getOrCreate()
 )
 
-# Paths
 raw_path = "s3a://air-bnb-pipeline/raw/nyc_airbnb/*.csv"
 clean_path = "s3a://air-bnb-pipeline/clean/nyc_airbnb/"
 
 # Read CSV
 df = spark.read.option("header", "true").option("inferSchema", "true").csv(raw_path)
 
-# Cleaning example
+# Clean
 df_clean = df.dropna(subset=["name", "price"]).withColumn("price", col("price").cast("double"))
 
 window_spec = Window.partitionBy("neighbourhood_group").orderBy(desc("listing_count"))
 
+# groupBy neighbourhood_group
 df_most_booked = (
     df_clean.groupBy("neighbourhood_group", "neighbourhood")
     .agg(count("*").alias("listing_count"))
@@ -39,7 +39,7 @@ df_most_booked = (
     .select("neighbourhood_group", "neighbourhood", "listing_count")
 )
 
-# Step 2: Aggregate all names and prices per neighbourhood_group
+#  Aggregate all names and prices per neighbourhood_group
 df_grouped = (
     df_clean.groupBy("neighbourhood_group")
     .agg(
@@ -49,12 +49,12 @@ df_grouped = (
     )
 )
 
-# Step 3: Join to add the most booked neighbourhood info
+# Join to add the most booked neighbourhood info
 df_summary = df_grouped.join(df_most_booked, on="neighbourhood_group", how="left")
 
 df_summary.show(truncate=False)
 
-# Write to MinIO (Parquet)
+# Parquet
 df_summary.write.mode("overwrite").parquet(clean_path)
 
 # Write to Postgres
